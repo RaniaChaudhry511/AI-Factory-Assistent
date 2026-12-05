@@ -157,3 +157,29 @@ text groups: 0** (0 rows affected). The train/test and cross-validation splits
 keep each exact note text in one group only. The maintenance notes may be
 synthetic or templated; these near-perfect scores on a small dataset do not
 establish real-world performance.
+
+## Stage 6 - Sensor explainability
+
+Run the saved Random Forest inference and create its SHAP artifacts:
+
+```powershell
+python src/xai.py
+```
+
+`src/xai.py` loads `models/sensor_random_forest.joblib` and the train-fitted
+`models/sensor_scaler.joblib`; it does not train a model or import TensorFlow.
+`predict_failure(input_dict)` takes the five raw sensor values and `Type`, then
+creates `temp_diff`, `power`, one-hot type columns, and tool-wear bands before
+scaling only the continuous inputs. It returns a failure probability and the
+three strongest feature names for the prediction. The generated plots are
+`outputs/shap_global.png` (global class-1 SHAP bar plot) and
+`outputs/shap_single.png` (single-reading SHAP waterfall); the signed local
+contributions also drive the plain-English sentence in
+`outputs/shap_summary.txt`. Global SHAP uses a reproducible sample of up to
+500 rows from the saved training split.
+
+If TreeExplainer or SHAP plotting fails, the script warns with the exception
+and uses the Random Forest `feature_importances_` to save clearly labeled
+fallback plots and summary. Those importances are global, not a local
+explanation of the sample. This fallback does not affect the model's predicted
+failure probability.

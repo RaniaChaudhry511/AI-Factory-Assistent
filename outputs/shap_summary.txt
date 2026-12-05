@@ -1,0 +1,1 @@
+For this reading, SHAP identifies power decreases failure risk, Torque [Nm] decreases failure risk, and Rotational speed [rpm] decreases failure risk as the strongest factors.
