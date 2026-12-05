@@ -48,3 +48,67 @@ The matching notebook is `notebooks/01_sensor_ml.ipynb`.
 Install dependencies with `pip install -r requirements.txt`. The pipeline ends
 with a validation check for split sizes, null/non-finite values, one-hot `Type`,
 and train-only scaling.
+
+## Stage 2 - Step 1: Logistic Regression and Random Forest
+
+Run Stage 2 Step 1 after Stage 1:
+
+```powershell
+python src/stage2_train.py
+```
+
+Or run the Stage 2 section in `notebooks/01_sensor_ml.ipynb`. It loads the saved
+Stage 1 splits and scaler; it does not recreate or change the split.
+
+- Target: `Machine failure`. Features are `Air temperature [K]`,
+  `Process temperature [K]`, `Rotational speed [rpm]`, `Torque [Nm]`,
+  `Tool wear [min]`, `temp_diff`, `power`, `Type_H`, `Type_L`, `Type_M`,
+  `tool_wear_band_Low`, `tool_wear_band_Medium`, and `tool_wear_band_High`.
+- Excludes `UDI`, `Product ID`, `machine_id`, and `TWF`, `HDF`, `PWF`, `OSF`,
+  `RNF`. Machine-info fields (`line`, `location`, `installed_year`) are excluded
+  because the machine ID was artificially assigned cyclically and those
+  corresponding values do not reflect verified machine observations.
+- Logistic Regression and Random Forest both use `class_weight="balanced"`.
+  The saved Stage 1 `StandardScaler` is loaded and only its continuous columns
+  are transformed. Stage 1 CSVs are already scaled; the script detects this
+  and avoids scaling them a second time. Categorical one-hot columns are not
+  transformed.
+- The fixed prediction threshold is 0.5. Both validation and test reports
+  include precision, recall, F1, ROC-AUC, and confusion-matrix counts, not
+  accuracy alone.
+- MLflow tracks params, prefixed validation/test metrics, and scikit-learn
+  model artifacts in the local file-based `SmartFactory-Stage2-Step1` experiment
+  under `mlruns/`. The script opts into MLflow's local file store with
+  `MLFLOW_ALLOW_FILE_STORE=true`; this does not change Windows Application
+  Control policy.
+- Saved models: `models/sensor_logistic_regression.joblib` and
+  `models/sensor_random_forest.joblib`. The test comparison is saved to
+  `outputs/sensor_model_comparison.csv`.
+- The AI4I data is highly imbalanced and machine metadata is synthetic;
+  performance on these splits does not establish operational factory accuracy.
+
+### Stage 2 model comparison
+
+Test-set results use threshold 0.5. Confusion matrices are
+`[[TN, FP], [FN, TP]]`.
+
+| Model | Execution | Precision | Recall | F1 | ROC-AUC | Confusion matrix |
+|---|---|---:|---:|---:|---:|---|
+| Logistic Regression | Local | 0.1982 | 0.8627 | 0.3223 | 0.9352 | `[[1271, 178], [7, 44]]` |
+| Random Forest | Local | 0.8913 | 0.8039 | 0.8454 | 0.9666 | `[[1444, 5], [10, 41]]` |
+| Keras ANN | Google Colab | 0.230 | 0.922 | 0.369 | 0.965 | `[[1292, 157], [4, 47]]` |
+
+**Selected best model: Random Forest.** Its local test F1 and ROC-AUC exceed
+Logistic Regression. The Keras ANN was run in Google Colab because the Windows
+Application Control policy blocks TensorFlow's native runtime on this machine.
+Its validation metrics are `NA` because no Colab validation results were supplied.
+
+### Random Forest false-negative review
+
+`outputs/sensor_false_negatives.csv` contains the first five false negatives
+in test-file order (of 10 total), all Stage 1 test columns, predicted label,
+failure probability, and a per-row `pattern`. Continuous values are restored
+to sensor units for review. In this sample all five have tool wear above
+100 minutes (112-246 min, Medium/High bands), and `temp_diff` ranges from
+8.6-11.1 K. All three product types appear, so type is not a shared pattern;
+these observations are descriptive, not causal.
