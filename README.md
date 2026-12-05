@@ -253,4 +253,12 @@ the first load can be slow.
 Limitations: AI4I data is synthetic, and casting images come from a different
 factory than the sensor data. The vision model was tested on Kaggle, not this
 laptop, because Windows Application Control blocks its TensorFlow runtime.
-Maint
+Maintenance notes may be templated. Recommendations are decision support only;
+the supervisor makes the final decision.
+
+Datasets, models, and APIs: AI4I 2020 (UCI), casting product images (Kaggle),
+provided `maintenance_notes.csv` and `Machine_SOP.pdf`, MobileNetV2 pretrained
+on ImageNet, scikit-learn Logistic Regression and Random Forest, Keras ANN
+(Google Colab), TF-IDF, sentence-transformers `all-MiniLM-L6-v2`, Google Gemini
+API, SHAP, and Grad-CAM.
+![Architecture](docs/architecture.png)
