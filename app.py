@@ -20,8 +20,6 @@ tool_wear = st.number_input("Tool wear [min]", 0, 300, 50, 1)
 machine_type = st.selectbox("Type", ["L", "M", "H"])
 
 uploaded_image = st.file_uploader("Product image", type=["jpg", "jpeg", "png"])
-if uploaded_image is None:
-    st.warning("No image uploaded. Vision inference will be unavailable.")
 maintenance_note = st.text_area("Maintenance note")
 issue = st.selectbox(
     "Issue",
@@ -30,15 +28,17 @@ issue = st.selectbox(
 urgency = st.selectbox("Urgency", ["Low", "Medium", "High"])
 
 if st.button("Run analysis"):
-    image_path = None
-    if uploaded_image is not None:
-        upload_dir = (
-            Path.home() / "AppData" / "Local" / "Temp" / "smartfactory_assistant"
-        )
-        upload_dir.mkdir(parents=True, exist_ok=True)
-        suffix = Path(uploaded_image.name).suffix.lower()
-        image_path = upload_dir / f"product_image{suffix}"
-        image_path.write_bytes(uploaded_image.getvalue())
+    if uploaded_image is None:
+        st.warning("Please upload a casting image first.")
+        st.stop()
+
+    upload_dir = (
+        Path.home() / "AppData" / "Local" / "Temp" / "smartfactory_assistant"
+    )
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(uploaded_image.name).suffix.lower()
+    image_path = upload_dir / f"product_image{suffix}"
+    image_path.write_bytes(uploaded_image.getvalue())
 
     inputs = {
         "image_path": str(image_path) if image_path is not None else None,
