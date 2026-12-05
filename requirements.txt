@@ -11,3 +11,4 @@ pypdf>=5.0,<7.0
 sentence-transformers>=3.0,<6.0
 python-dotenv>=1.0,<2.0
 requests>=2.31,<3.0
+streamlit>=1.40,<2.0
