@@ -234,3 +234,30 @@ that it has no SOP context rather than inventing instructions. LLM request
 errors return the same retrieval fallback instead of crashing; only HTTP status
 codes are printed. On a Gemini 404, the client lists model names that support
 `generateContent`, without displaying the API key or request URL.
+
+## Stage 7-8 - Human decision and Flask web app
+
+Run `python server.py`, then open http://127.0.0.1:5000. The web app uses Flask.
+`app.py` is the earlier Streamlit version and is kept for reference.
+
+The app shows an AI recommendation: STOP, INSPECT, or CONTINUE. It never
+executes the recommendation. A supervisor chooses APPROVE, REJECT, or MODIFY;
+each choice appends a row to `decisions.csv` with the timestamp, inputs, AI
+recommendation, human decision, and reason.
+
+For Render, use build command `pip install -r requirements.txt` and start
+command `python server.py`. Set `GEMINI_API_KEY` and `GEMINI_MODEL` to
+`gemini-flash-latest` in the service environment. The free plan may sleep, and
+the first load can be slow.
+
+Limitations: AI4I data is synthetic, and casting images come from a different
+factory than the sensor data. The vision model was tested on Kaggle, not this
+laptop, because Windows Application Control blocks its TensorFlow runtime.
+Maintenance notes may be templated. Recommendations are decision support only;
+the supervisor makes the final decision.
+
+Datasets, models, and APIs: AI4I 2020 (UCI), casting product images (Kaggle),
+provided `maintenance_notes.csv` and `Machine_SOP.pdf`, MobileNetV2 pretrained
+on ImageNet, scikit-learn Logistic Regression and Random Forest, Keras ANN
+(Google Colab), TF-IDF, sentence-transformers `all-MiniLM-L6-v2`, Google Gemini
+API, SHAP, and Grad-CAM.
