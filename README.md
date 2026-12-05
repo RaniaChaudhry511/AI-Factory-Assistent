@@ -112,3 +112,48 @@ to sensor units for review. In this sample all five have tool wear above
 100 minutes (112-246 min, Medium/High bands), and `temp_diff` ranges from
 8.6-11.1 K. All three product types appear, so type is not a shared pattern;
 these observations are descriptive, not causal.
+
+## Stage 3 - Maintenance note NLP
+
+Train and evaluate the urgency model, then run three inference examples:
+
+```powershell
+python src/train_nlp.py
+python tests/test_nlp_samples.py
+```
+
+The pipeline uses `data/maintenance_notes.csv` (120 notes; 40 per urgency).
+It makes a grouped holdout split with `GroupShuffleSplit(test_size=0.2,
+random_state=42)` and uses the exact note text as the group. A lowercase
+`TfidfVectorizer(ngram_range=(1, 2))` and `LogisticRegression(max_iter=1000, random_state=42)`
+predict `Low`, `Medium`, or `High`. On scikit-learn versions
+that still expose `multi_class`, the classifier uses `multi_class="auto"`; newer
+versions removed that parameter and use their default multiclass behavior.
+Preprocessing is fit on the training portion only.
+
+The grouped split has 82 unique note groups in train and 21 in test (94 and 26
+rows respectively); no note text appears in both sets. Test urgency counts are
+Low=7, Medium=13, High=6. Results (confusion-matrix labels ordered Low, Medium,
+High):
+
+| Accuracy | Macro precision | Macro recall | Macro F1 | Confusion matrix |
+|---:|---:|---:|---:|---|
+| 1.0000 | 1.0000 | 1.0000 | 1.0000 | `[[7, 0, 0], [0, 13, 0], [0, 0, 6]]` |
+
+Five-fold stratified cross-validation groups identical note texts. Fold macro
+F1 scores are 1.0000, 1.0000, 1.0000, 1.0000, and 0.9153; mean macro F1:
+**0.9831**.
+
+The trained TF-IDF vectorizer and classifier are saved as
+`models/nlp_vectorizer.joblib` and `models/nlp_urgency_model.joblib`.
+`src/nlp.py` loads these artifacts in `analyze_note(text)` and extracts the
+first machine ID matching `M-\d+` plus the earliest matching issue keyword
+category.
+
+### NLP data checks and limitation
+
+There are 17 duplicate rows (14 repeated note texts). **Conflicting-label note
+text groups: 0** (0 rows affected). The train/test and cross-validation splits
+keep each exact note text in one group only. The maintenance notes may be
+synthetic or templated; these near-perfect scores on a small dataset do not
+establish real-world performance.
