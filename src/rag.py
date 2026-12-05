@@ -5,7 +5,7 @@ import os
 import re
 import warnings
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import quote
 
 import numpy as np
@@ -15,7 +15,6 @@ from pypdf import PdfReader
 
 # This app uses the PyTorch backend; keep Transformers from loading TensorFlow.
 os.environ["USE_TF"] = "0"
-from sentence_transformers import SentenceTransformer
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +39,17 @@ SAMPLE_QUESTIONS = [
     "What should happen when tool wear is above 80 percent?",
     "How should defective products be handled?",
 ]
+RAG_UNAVAILABLE_MESSAGE = "RAG unavailable: sentence-transformers not installed"
+
+
+def _load_embedding_model() -> Tuple[Optional[Any], Optional[str]]:
+    """Load the optional sentence-transformers model without breaking app startup."""
+    try:
+        from sentence_transformers import SentenceTransformer
+
+        return SentenceTransformer(EMBEDDING_MODEL_NAME), None
+    except ImportError:
+        return None, RAG_UNAVAILABLE_MESSAGE
 
 
 class SOPRetriever:
@@ -53,7 +63,13 @@ class SOPRetriever:
         if not self.chunks:
             raise ValueError(f"No extractable text found in SOP PDF: {SOP_PDF_PATH}")
 
-        self.embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+        self.embedding_model, self.unavailable_message = _load_embedding_model()
+        if self.embedding_model is None:
+            self.embeddings = np.empty((0, 0), dtype=np.float32)
+            self._faiss = None
+            self.search_backend = "unavailable"
+            return
+
         self.embeddings = self.embedding_model.encode(
             [chunk["text"] for chunk in self.chunks],
             convert_to_numpy=True,
@@ -118,9 +134,18 @@ class SOPRetriever:
                 )
         return chunks
 
-    def search(self, question: str) -> List[Dict[str, object]]:
+    def search(
+        self,
+        question: str,
+    ) -> Union[List[Dict[str, object]], Dict[str, object]]:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("Question must be a non-empty string.")
+        if self.unavailable_message:
+            return {
+                "answer": self.unavailable_message,
+                "retrieved": [],
+                "mode": "unavailable",
+            }
 
         query_embedding = self.embedding_model.encode(
             [question],
@@ -172,8 +197,10 @@ def _get_retriever() -> SOPRetriever:
     return _RETRIEVER
 
 
-def search(question: str) -> List[Dict[str, object]]:
-    """Return the three most similar SOP chunks with source, page, and score."""
+def search(
+    question: str,
+) -> Union[List[Dict[str, object]], Dict[str, object]]:
+    """Return top SOP chunks, or a structured unavailable result."""
     return _get_retriever().search(question)
 
 
@@ -328,6 +355,9 @@ def _retrieval_fallback(
 def answer_with_rag(question: str) -> Dict[str, object]:
     """Answer from retrieved SOP context, using a local template without an API key."""
     retrieved = search(question)
+    if isinstance(retrieved, dict):
+        return retrieved
+
     provider = _configured_provider()
     if provider:
         context = "\n\n".join(

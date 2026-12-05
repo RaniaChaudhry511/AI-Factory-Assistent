@@ -5,10 +5,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 if __package__:
-    from .rag import search
     from .xai import predict_failure
 else:
-    from rag import search
     from xai import predict_failure
 
 
@@ -113,7 +111,27 @@ def KnowledgeAgent(issue: str, urgency: str) -> Dict[str, object]:
     if not isinstance(urgency, str) or urgency.strip().title() not in URGENCY_RISK:
         raise ValueError("Urgency must be Low, Medium, or High.")
 
+    try:
+        if __package__:
+            from .rag import search
+        else:
+            from rag import search
+    except ImportError:
+        return {
+            "source": None,
+            "page": None,
+            "steps": None,
+            "error": "knowledge unavailable",
+        }
+
     matches = search(f"{issue.strip()} {urgency.strip()}")
+    if isinstance(matches, dict):
+        return {
+            "source": None,
+            "page": None,
+            "steps": None,
+            "error": matches.get("answer", "knowledge unavailable"),
+        }
     if not matches:
         return {"steps": "", "source": None, "page": None}
 
