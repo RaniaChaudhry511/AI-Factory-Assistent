@@ -183,3 +183,35 @@ and uses the Random Forest `feature_importances_` to save clearly labeled
 fallback plots and summary. Those importances are global, not a local
 explanation of the sample. This fallback does not affect the model's predicted
 failure probability.
+
+## Stage 4 - SOP RAG
+
+Run the page-aware SOP retrieval demo:
+
+```powershell
+python src/rag.py
+```
+
+By default, the SOP path is `data/Machine_SOP.pdf`. Set `SOP_PDF_PATH` in the
+project-root `.env` file to configure another PDF path; relative paths resolve
+from the project root. The loader extracts text page by page and splits it into
+approximately 500-character chunks with a small overlap, retaining each
+chunk's source filename and 1-based page number. It embeds chunks with
+`all-MiniLM-L6-v2`; FAISS inner-product search is used when installed, otherwise
+the normalized embeddings are searched with NumPy cosine similarity.
+`src/rag.py` sets Transformers' supported `USE_TF=0` before loading the
+SentenceTransformer model, so this RAG path uses PyTorch and does not attempt to
+load the TensorFlow runtime blocked by this laptop's Windows policy.
+
+`search(question)` returns the three most similar chunks. Without an API key,
+`answer_with_rag(question)` returns a template followed by the retrieved SOP
+passages. If `GEMINI_API_KEY` or `GROQ_API_KEY` is set in `.env`, the answer is
+generated with the matching provider and the instruction `Answer ONLY from the
+given context.` The RAG call supplies only retrieved SOP chunks as context.
+`GEMINI_MODEL` selects the Gemini model and defaults to `gemini-2.5-flash`.
+`compare_with_without_rag(question)` displays the grounded response beside an
+ungrounded comparison; without an API key, that comparison explicitly reports
+that it has no SOP context rather than inventing instructions. LLM request
+errors return the same retrieval fallback instead of crashing; only HTTP status
+codes are printed. On a Gemini 404, the client lists model names that support
+`generateContent`, without displaying the API key or request URL.
