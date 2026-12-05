@@ -184,6 +184,25 @@ fallback plots and summary. Those importances are global, not a local
 explanation of the sample. This fallback does not affect the model's predicted
 failure probability.
 
+## Stage 5 - Multi-agent orchestration
+
+`src/agents.py` exposes `VisionAgent`, `PredictiveAgent`, `KnowledgeAgent`,
+`DecisionAgent`, and `run_pipeline(inputs)`. The input dictionary contains
+`image_path`, `sensor_dict`, `issue`, and `urgency` (`Low`, `Medium`, or
+`High`). The pipeline runs image inference, the saved sensor predictor, SOP
+retrieval, and then the decision rules, printing each agent's JSON result.
+TensorFlow is imported only when the vision model is first loaded. If loading
+fails, the vision result explicitly reports `vision model unavailable`.
+
+The decision is STOP when failure probability is at least 0.5 or the vision
+label is `def`; otherwise High urgency gives INSPECT and other urgency levels
+give CONTINUE. Risk score is the maximum of failure probability, defective
+image confidence when applicable, and urgency risk (Low=0.2, Medium=0.5,
+High=0.8). The returned decision is a recommendation only; a supervisor makes
+the final decision.
+
+Run the focused agent checks with `python tests/test_agents.py`.
+
 ## Stage 4 - SOP RAG
 
 Run the page-aware SOP retrieval demo:
